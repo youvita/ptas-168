@@ -88,13 +88,6 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="bg-white border border-[#d1d3cf] rounded-xl px-4 py-3 mt-2">
-          <div className="text-[11px] font-bold text-[#454745] mb-1.5">{t('login.demoTitle')}</div>
-          <div className="text-[11px] text-[#454745] space-y-0.5">
-            <div>{t('login.demoUsername')} — <span className="font-mono font-semibold text-[#0e0f0c]">admin</span> / <span className="font-mono font-semibold text-[#0e0f0c]">admin123</span></div>
-          </div>
-        </div>
-
       </div>
     </div>
   )

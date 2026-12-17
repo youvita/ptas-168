@@ -68,8 +68,6 @@ const DICT: Dictionary = {
     'login.errEnterPassword':    'Please enter your password.',
     'login.errLoginFailed':      'Login failed',
     'login.errTelegramFailed':   'Telegram login failed',
-    'login.demoTitle':           'Demo Credentials',
-    'login.demoUsername':        'Username',
 
     // ── Status labels ─────────────────────────────────────────────────────────
     'status.active':     'Active',
@@ -693,8 +691,6 @@ const DICT: Dictionary = {
     'login.errEnterPassword':    'សូមបញ្ចូលពាក្យសម្ងាត់របស់អ្នក។',
     'login.errLoginFailed':      'ការចូលប្រើបានបរាជ័យ',
     'login.errTelegramFailed':   'ការចូលតាម Telegram បានបរាជ័យ',
-    'login.demoTitle':           'ព័ត៌មានសាកល្បង',
-    'login.demoUsername':        'ឈ្មោះអ្នកប្រើ',
 
     // ── Status labels ─────────────────────────────────────────────────────────
     'status.active':     'សកម្ម',
