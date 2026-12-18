@@ -3,11 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useStore } from '../../store'
 import { buildBreadcrumbs } from './breadcrumbs'
-import { hasNativeBackButton } from '../../lib/telegram'
-
-// Inside Telegram the header already carries a native Back button (wired
-// in AppLayout), so the in-app one would duplicate it right underneath.
-const NATIVE_BACK = hasNativeBackButton()
+import { goBack } from '../../lib/goBack'
 
 interface PageHeaderProps {
   title?: ReactNode
@@ -32,7 +28,7 @@ export default function PageHeader({ title, subtitle, onBack, rightSlot, backTo 
   function handleBack() {
     if (typeof onBack === 'function') return onBack()
     if (backTo) return navigate(backTo)
-    navigate(-1)
+    goBack(navigate)
   }
 
   const crumbs = buildBreadcrumbs(
@@ -47,7 +43,7 @@ export default function PageHeader({ title, subtitle, onBack, rightSlot, backTo 
       {/* Mobile header — back on the left, title centered, action on the right */}
       <div className="md:hidden relative flex items-center px-3 h-11">
         <div className="flex items-center flex-shrink-0">
-          {(onBack !== false && !NATIVE_BACK) && (
+          {(onBack !== false) && (
             <button
               onClick={handleBack}
               aria-label="Back"

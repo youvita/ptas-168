@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom'
 import { ChevronLeft, Gauge } from 'lucide-react'
 import EmptyState from '../components/ui/EmptyState'
 import { useT } from '../lib/i18n'
-import { hasNativeBackButton } from '../lib/telegram'
+import { goBack } from '../lib/goBack'
 
 export default function ReportUtility() {
   const navigate = useNavigate()
@@ -12,17 +12,14 @@ export default function ReportUtility() {
     <div className="h-full flex flex-col overflow-hidden">
       <div className="flex-shrink-0 bg-white border-b border-[#d1d3cf]">
         <div className="relative flex items-center px-3 pt-2 pb-1 h-11">
-          {/* Telegram shows its own Back button in the header — skip ours there. */}
-          {!hasNativeBackButton() && (
-            <button
-              type="button"
-              onClick={() => navigate(-1)}
-              aria-label={t('common.back')}
-              className="icon-btn flex-shrink-0"
-            >
-              <ChevronLeft size={18} className="text-[#0e0f0c]" />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => goBack(navigate)}
+            aria-label={t('common.back')}
+            className="icon-btn flex-shrink-0"
+          >
+            <ChevronLeft size={18} className="text-[#0e0f0c]" />
+          </button>
           <div className="absolute inset-x-0 flex items-center justify-center pointer-events-none px-14 md:static md:px-0 md:ml-3 md:justify-start">
             <h1 className="text-base font-semibold text-[#0e0f0c] leading-tight truncate tracking-tight2">
               {t('reportUtility.title')}
