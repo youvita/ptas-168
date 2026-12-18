@@ -15,8 +15,13 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().url(),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
-  // Optional — when blank, the bot skips Telegram polling but still
+  // The app's Telegram bot (the one added to room groups — @ptas168_bot in
+  // production) comes from TELEGRAM_BANK_BOT_TOKEN. TELEGRAM_BOT_TOKEN is a
+  // fallback only: CI also uses that name for its deploy-notification bot,
+  // so relying on it alone swapped the app onto the wrong bot.
+  // When both are blank, the bot skips Telegram polling but still
   // processes the telegram-send BullMQ queue (no-op send).
+  TELEGRAM_BANK_BOT_TOKEN: z.string().optional().default(''),
   TELEGRAM_BOT_TOKEN: z.string().optional().default(''),
 })
 
@@ -33,3 +38,6 @@ if (!parsed.success) {
 
 export const env = parsed.data
 export type Env = typeof env
+
+/** Token the bot runs as: the bank bot first, TELEGRAM_BOT_TOKEN as fallback. */
+export const botToken: string = env.TELEGRAM_BANK_BOT_TOKEN || env.TELEGRAM_BOT_TOKEN

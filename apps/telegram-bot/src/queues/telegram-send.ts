@@ -25,7 +25,7 @@ export type TelegramSendPayload = z.infer<typeof telegramSendPayloadSchema>
 
 /**
  * Build the BullMQ Worker that consumes `telegram-send` jobs and calls
- * the grammy bot's sendMessage (or sendDocument when a file is attached). When the bot is null (no TELEGRAM_BOT_TOKEN
+ * the grammy bot's sendMessage (or sendDocument when a file is attached). When the bot is null (no bot token
  * configured), jobs complete with a logged no-op so the queue doesn't back
  * up in dev environments without a real bot.
  */
