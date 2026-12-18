@@ -22,7 +22,13 @@ export interface InvoicePaidPayload {
 
 export interface TelegramSendPayload {
   chatId: string
+  /** Message text, or the caption (≤ 1024 chars) when `document` is set. */
   text: string
+  /** Optional file to send instead of a plain message (e.g. invoice PDF). */
+  document?: {
+    filename: string
+    contentBase64: string
+  }
 }
 
 function redisConnection() {
@@ -85,7 +91,7 @@ export async function enqueueTelegramSend(payload: TelegramSendPayload): Promise
   }
   try {
     await q.add('send', payload, { removeOnComplete: 100, removeOnFail: 50, attempts: 3 })
-    logger.debug({ queue: TELEGRAM_SEND_QUEUE, chatId: payload.chatId }, 'job enqueued')
+    logger.debug({ queue: TELEGRAM_SEND_QUEUE, chatId: payload.chatId, document: payload.document?.filename }, 'job enqueued')
   } catch (err) {
     logger.error({ err, queue: TELEGRAM_SEND_QUEUE }, 'enqueue failed')
   }
