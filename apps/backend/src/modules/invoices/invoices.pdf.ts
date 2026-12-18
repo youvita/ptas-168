@@ -454,13 +454,13 @@ export async function renderInvoicePdf(
       let cardH: number
       let payText = fmtUSD(inv.totalAmount)
       if (info) {
-        // The card shows the amount to pay in the QR's own currency.
-        const amountText = info.currency === 'KHR'
-          ? Math.round(inv.totalAmount * rate).toLocaleString('en-US')
-          : inv.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-        payText = `${amountText} ${info.currency}`
+        // The card shows USD by default, whatever the QR's currency. For a
+        // KHR QR the caption adds the riel amount the payer will key in.
+        const amountText = inv.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        payText = `${amountText} USD`
+        if (info.currency === 'KHR') payText += ` (${Math.round(inv.totalAmount * rate).toLocaleString('en-US')} KHR)`
         const cardW = 186
-        cardH = drawKhqrCard(doc, M + (W - cardW) / 2, y, cardW, info, amountText, qrString)
+        cardH = drawKhqrCard(doc, M + (W - cardW) / 2, y, cardW, { ...info, currency: 'USD' }, amountText, qrString)
       } else {
         // Not a KHQR (some other payment QR) — plain framed code.
         const qrSize = 150

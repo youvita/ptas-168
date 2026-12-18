@@ -13,9 +13,9 @@ import { useT } from '../../lib/i18n'
  * Any other payload renders as a plain framed QR.
  *
  * `size` is the card width; a KHQR card is 2:3, so its height is 1.5×.
- * Pass `amount` (USD) to show the amount to pay — it is shown in the QR's
- * own currency, converted with `rate` (៛ per $1) for a KHR QR. Without it,
- * an amount embedded in the QR itself is shown, if any.
+ * Pass `amount` (USD) to show the amount to pay — always shown in USD, even
+ * for a KHR QR. Without it, an amount embedded in the QR itself is shown,
+ * if any, in the QR's currency. `rate` is kept for callers but unused.
  * `compact` is the small picker preview in Invoice Setup.
  */
 interface InvoiceQRProps {
@@ -34,7 +34,7 @@ function formatAmount(n: number, currency: string): string {
     : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-export default function InvoiceQR({ value, size = 220, compact = false, amount = null, rate = 4000 }: InvoiceQRProps) {
+export default function InvoiceQR({ value, size = 220, compact = false, amount = null }: InvoiceQRProps) {
   const t = useT()
   const [qrSrc, setQrSrc] = useState('')
 
@@ -67,10 +67,13 @@ export default function InvoiceQR({ value, size = 220, compact = false, amount =
   }
 
   if (khqr) {
-    const currency = khqr.currency === 'KHR' ? 'KHR' : 'USD'
+    // The card shows USD by default: the invoice total in dollars, with a $
+    // disc. Only an amount embedded in a KHR QR itself is shown in riel.
+    const embedded = khqr.amount && Number(khqr.amount) > 0 ? Number(khqr.amount) : null
+    const currency = amount == null && embedded != null && khqr.currency === 'KHR' ? 'KHR' : 'USD'
     const amountText = amount != null
-      ? formatAmount(currency === 'KHR' ? amount * (rate || 4000) : amount, currency)
-      : (khqr.amount && Number(khqr.amount) > 0 ? formatAmount(Number(khqr.amount), currency) : '')
+      ? formatAmount(amount, 'USD')
+      : (embedded != null ? formatAmount(embedded, currency) : '')
 
     const width   = size
     const height  = Math.round(450 * k)
