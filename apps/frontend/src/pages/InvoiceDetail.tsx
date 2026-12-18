@@ -452,7 +452,7 @@ export default function InvoiceDetail() {
           {canPay && qrCfg.enabled && (
             <PanelCard>
               <div className="flex flex-col items-center px-4 py-5">
-                <InvoiceQR value={qrCfg.qrString} size={200} />
+                <InvoiceQR value={qrCfg.qrString} size={200} amount={inv.total} rate={rate} />
                 <div className="text-[11px] text-[#454745] mt-3 font-medium">{t('invoiceDetail.scanPay')}</div>
               </div>
             </PanelCard>

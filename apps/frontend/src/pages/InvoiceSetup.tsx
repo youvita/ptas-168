@@ -458,7 +458,7 @@ function PreviewModal({ open, onClose, settings, exchangeRate, t }: PreviewModal
             {/* ── QR ── */}
             {qr.enabled && (
               <div className="px-5 pb-5 flex flex-col items-center border-t border-[#d1d3cf] pt-4">
-                <InvoiceQR value={qr.qrString} size={180} />
+                <InvoiceQR value={qr.qrString} size={180} amount={inv.total} rate={rate} />
                 <div className="text-[11px] text-[#454745] mt-2">{t('invoiceDetail.scanPay')}</div>
               </div>
             )}

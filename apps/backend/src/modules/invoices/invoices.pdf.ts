@@ -170,10 +170,17 @@ function wrap(doc: Doc, text: string, style: TextStyle, maxWidth: number): strin
 
 // ── QR ────────────────────────────────────────────────────────────────────
 /** Draw `payload` as a vector QR code (crisp at any zoom, tiny file). */
-function drawQR(doc: Doc, payload: string, x: number, y: number, size: number): void {
-  const qr = QRCode.create(payload, { errorCorrectionLevel: 'M' })
+function drawQR(
+  doc: Doc,
+  payload: string,
+  x: number,
+  y: number,
+  size: number,
+  opts: { ecLevel?: 'M' | 'H'; quiet?: number } = {},
+): void {
+  const qr = QRCode.create(payload, { errorCorrectionLevel: opts.ecLevel ?? 'M' })
   const n = qr.modules.size
-  const quiet = 2
+  const quiet = opts.quiet ?? 2
   const cell = size / (n + quiet * 2)
   doc.rect(x, y, size, size).fill(C.white)
   for (let r = 0; r < n; r++) {
@@ -186,8 +193,13 @@ function drawQR(doc: Doc, payload: string, x: number, y: number, size: number): 
   doc.fill(C.ink)
 }
 
-/** Read the merchant name out of a Bakong KHQR (EMVCo TLV tag 59). */
-function khqrMerchant(payload: string): string | null {
+interface KhqrInfo { merchant: string; currency: 'USD' | 'KHR' }
+
+/**
+ * Read merchant name (tag 59) and currency (tag 53: 840 = USD, 116 = KHR)
+ * out of a Bakong KHQR (EMVCo TLV). Null when the payload isn't a KHQR.
+ */
+function parseKhqr(payload: string): KhqrInfo | null {
   if (!payload.startsWith('00')) return null
   const tags: Record<string, string> = {}
   let i = 0
@@ -199,7 +211,94 @@ function khqrMerchant(payload: string): string | null {
     i += 4 + len
   }
   if (tags['58'] !== 'KH') return null
-  return (tags['59'] || '').trim() || ''
+  return {
+    merchant: (tags['59'] || '').trim(),
+    currency: tags['53'] === '116' ? 'KHR' : 'USD',
+  }
+}
+
+/**
+ * Draw the KHQR card per the Bakong (NBC) KHQR layout, scaled from its
+ * 300 × 450 reference (2:3): red header with the white KHQR mark and a
+ * folded-corner triangle under its right end; merchant name and amount
+ * left-aligned; a dashed divider; the QR filling the lower part with the
+ * currency symbol ($ / ៛) in a black disc at its centre.
+ * Returns the card height.
+ */
+function drawKhqrCard(
+  doc: Doc,
+  x: number,
+  y: number,
+  width: number,
+  info: KhqrInfo,
+  amountText: string,
+  payload: string,
+): number {
+  const k = width / 300               // reference px → points
+  const h = 450 * k
+  const r = 12 * k
+  const headerH = 60 * k
+  const fold = 30 * k
+  const padX = 32 * k
+
+  // Soft drop shadow, then the white card.
+  doc.save()
+  doc.roundedRect(x + 1.5 * k, y + 3 * k, width, h, r).fillOpacity(0.08).fill('#000000')
+  doc.restore()
+  doc.roundedRect(x, y, width, h, r).fill(C.white)
+
+  // Red header — clipped to the card's rounded top corners.
+  doc.save()
+  doc.roundedRect(x, y, width, h, r).clip()
+  doc.rect(x, y, width, headerH).fill(C.khqr)
+  // Folded corner: right-angled triangle hanging below the header's right end.
+  doc.polygon([x + width - fold, y + headerH], [x + width, y + headerH], [x + width, y + headerH + fold]).fill(C.khqr)
+  doc.restore()
+
+  // KHQR mark — white, centred in the header.
+  const markSize = 22 * k
+  doc.font('Helvetica-Bold').fontSize(markSize)
+  const spacing = 2.5 * k
+  const markW = doc.widthOfString('KHQR', { characterSpacing: spacing }) - spacing
+  doc.fillColor(C.white).text('KHQR', x + (width - markW) / 2, y + (headerH - markSize * 0.72) / 2 + markSize * 0.72,
+    { lineBreak: false, characterSpacing: spacing, baseline: 'alphabetic' })
+
+  // Merchant name + amount, left-aligned under the header.
+  const nameSize = 15 * k
+  line(doc, info.merchant || 'KHQR', x + padX, y + headerH + 22 * k, { size: nameSize }, { maxWidth: width - padX - fold - 8 * k })
+  const amtSize = 21 * k
+  const amtY = y + headerH + 52 * k
+  line(doc, amountText, x + padX, amtY, { size: amtSize, bold: true })
+  const amtW = measure(doc, amountText, { size: amtSize, bold: true })
+  line(doc, info.currency, x + padX + amtW + 5 * k, amtY + (amtSize - 12 * k) * 0.8, { size: 12 * k, color: C.muted })
+
+  // Dashed divider across the full card width.
+  const divY = y + 150 * k
+  doc.moveTo(x, divY).lineTo(x + width, divY).lineWidth(0.75 * k).dash(4 * k, { space: 3 * k }).strokeColor('#a7a9a6').stroke().undash()
+
+  // QR (error-correction H, so the centre disc can cover modules safely).
+  const qrSize = 242 * k
+  const qrX = x + (width - qrSize) / 2
+  const qrY = divY + (h - 150 * k - qrSize) / 2
+  drawQR(doc, payload, qrX, qrY, qrSize, { ecLevel: 'H', quiet: 0 })
+
+  // Centre currency disc: white ring, black fill, white $ or ៛.
+  const cxm = qrX + qrSize / 2
+  const cym = qrY + qrSize / 2
+  const discR = 18 * k
+  doc.circle(cxm, cym, discR + 3 * k).fill(C.white)
+  doc.circle(cxm, cym, discR).fill(C.ink)
+  // The riel sign is a small, low-set glyph in Noto Sans Khmer, so it
+  // gets a larger size and a lower offset to sit centred like the $.
+  if (info.currency === 'KHR') {
+    const s = 34 * k
+    line(doc, '៛', cxm, cym - s * 0.62, { size: s, bold: true, color: C.white }, { align: 'center' })
+  } else {
+    const s = 20 * k
+    line(doc, '$', cxm, cym - s * 0.47, { size: s, bold: true, color: C.white }, { align: 'center' })
+  }
+
+  return h
 }
 
 // ── Layout ────────────────────────────────────────────────────────────────
@@ -351,32 +450,27 @@ export async function renderInvoicePdf(
 
     // 5. KHQR payment block.
     if (showQR) {
-      const merchant = khqrMerchant(qrString)
-      const cardW = 170
-      const qrSize = 140
-      const headerH = merchant !== null ? 24 : 0
-      const nameH = merchant ? 16 : 0
-      const cardH = headerH + nameH + qrSize + 16
-      const cx = M + (W - cardW) / 2
-      doc.roundedRect(cx, y, cardW, cardH, 10).lineWidth(0.75).strokeColor(C.line).stroke()
-      let qy = y + 8
-      if (merchant !== null) {
-        // Red KHQR banner with the notched right edge used by the in-app card.
-        doc.save()
-        doc.roundedRect(cx, y, cardW, headerH + 10, 10).clip()
-        doc.polygon([cx, y], [cx + cardW, y], [cx + cardW - 20, y + headerH], [cx, y + headerH]).fill(C.khqr)
-        doc.restore()
-        line(doc, 'KHQR', cx + (cardW - 20) / 2, y + 7, { size: 11, bold: true, color: C.white }, { align: 'center' })
-        qy = y + headerH + 6
-        if (merchant) {
-          line(doc, merchant, cx + cardW / 2, qy, { size: 9, bold: true }, { align: 'center', maxWidth: cardW - 20 })
-          qy += nameH
-          doc.moveTo(cx + 10, qy - 4).lineTo(cx + cardW - 10, qy - 4).lineWidth(0.75).dash(3, { space: 3 }).strokeColor(C.line).stroke().undash()
-        }
+      const info = parseKhqr(qrString)
+      let cardH: number
+      let payText = fmtUSD(inv.totalAmount)
+      if (info) {
+        // The card shows the amount to pay in the QR's own currency.
+        const amountText = info.currency === 'KHR'
+          ? Math.round(inv.totalAmount * rate).toLocaleString('en-US')
+          : inv.totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        payText = `${amountText} ${info.currency}`
+        const cardW = 186
+        cardH = drawKhqrCard(doc, M + (W - cardW) / 2, y, cardW, info, amountText, qrString)
+      } else {
+        // Not a KHQR (some other payment QR) — plain framed code.
+        const qrSize = 150
+        const cx = M + (W - qrSize) / 2
+        doc.roundedRect(cx - 8, y, qrSize + 16, qrSize + 16, 10).lineWidth(0.75).strokeColor(C.line).stroke()
+        drawQR(doc, qrString, cx, y + 8, qrSize)
+        cardH = qrSize + 16
       }
-      drawQR(doc, qrString, cx + (cardW - qrSize) / 2, qy, qrSize)
-      y += cardH + 8
-      line(doc, `Scan to pay ${fmtUSD(inv.totalAmount)}`, M + W / 2, y, { size: 9, bold: true }, { align: 'center' })
+      y += cardH + 12
+      line(doc, `Scan with any KHQR banking app to pay ${payText}`, M + W / 2, y, { size: 9, bold: true }, { align: 'center' })
       y += 12
       if (inv.dueDate) {
         line(doc, `Please pay by ${fmtDate(inv.dueDate)}`, M + W / 2, y, { size: 8, color: C.muted }, { align: 'center' })
