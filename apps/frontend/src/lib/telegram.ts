@@ -115,16 +115,6 @@ export function showBackButton(handler: () => void): () => void {
   }
 }
 
-/**
- * True when the app runs inside Telegram and the client shows the native
- * BackButton (Bot API 6.1+) in its header. Pages then drop their own
- * in-app back button so the two never sit on top of each other.
- */
-export function hasNativeBackButton(): boolean {
-  if (!isTelegramWebApp() || !tg?.BackButton) return false
-  try { return tg.isVersionAtLeast ? tg.isVersionAtLeast('6.1') : false } catch { return false }
-}
-
 export function hideBackButton(): void {
   if (!tg?.BackButton) return
   tg.BackButton.hide()
