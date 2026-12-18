@@ -8,6 +8,8 @@ interface SafeAreaInset { top?: number; bottom?: number; left?: number; right?: 
 
 interface TelegramWebApp {
   initData?: string
+  version?: string
+  isVersionAtLeast?: (version: string) => boolean
   initDataUnsafe?: { user?: { first_name: string; last_name?: string } }
   ready: () => void
   expand: () => void
@@ -67,15 +69,17 @@ export function initTelegram(): void {
 
 function applyTelegramInsets(): void {
   if (!tg || typeof document === 'undefined') return
-  // contentSafeAreaInset wraps the area where Telegram WON'T draw chrome
-  // over the WebApp; safeAreaInset is the system inset (status bar, notch).
-  // We want max of both so we never overlap either.
+  // safeAreaInset is the device inset (status bar, notch, home indicator).
+  // contentSafeAreaInset is measured *inside* that area and covers
+  // Telegram's own chrome — in fullscreen mode, the floating Close / ⋯
+  // buttons at the top. The two stack, so the total is their SUM. Taking
+  // the max used to tuck our header (and its buttons) under Telegram's.
   const sys = tg.safeAreaInset || {}
   const ctx = tg.contentSafeAreaInset || {}
-  const top    = Math.max(sys.top    || 0, ctx.top    || 0)
-  const bottom = Math.max(sys.bottom || 0, ctx.bottom || 0)
-  const left   = Math.max(sys.left   || 0, ctx.left   || 0)
-  const right  = Math.max(sys.right  || 0, ctx.right  || 0)
+  const top    = (sys.top    || 0) + (ctx.top    || 0)
+  const bottom = (sys.bottom || 0) + (ctx.bottom || 0)
+  const left   = (sys.left   || 0) + (ctx.left   || 0)
+  const right  = (sys.right  || 0) + (ctx.right  || 0)
   const root = document.documentElement.style
   root.setProperty('--tg-safe-top',    `${top}px`)
   root.setProperty('--tg-safe-bottom', `${bottom}px`)
@@ -109,6 +113,16 @@ export function showBackButton(handler: () => void): () => void {
     tg.BackButton?.offClick(wrapped)
     tg.BackButton?.hide()
   }
+}
+
+/**
+ * True when the app runs inside Telegram and the client shows the native
+ * BackButton (Bot API 6.1+) in its header. Pages then drop their own
+ * in-app back button so the two never sit on top of each other.
+ */
+export function hasNativeBackButton(): boolean {
+  if (!isTelegramWebApp() || !tg?.BackButton) return false
+  try { return tg.isVersionAtLeast ? tg.isVersionAtLeast('6.1') : false } catch { return false }
 }
 
 export function hideBackButton(): void {

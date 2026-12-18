@@ -19,7 +19,13 @@ export default function AppLayout() {
       hideBackButton()
       return
     }
-    return showBackButton(() => navigate(-1))
+    // Opened straight onto a detail page (e.g. from a bot link) there is no
+    // in-app history to pop, so fall back to the home tab instead of a no-op.
+    return showBackButton(() => {
+      const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+      if (idx > 0) navigate(-1)
+      else navigate('/', { replace: true })
+    })
   }, [pathname, isTabRoute, navigate])
 
   return (

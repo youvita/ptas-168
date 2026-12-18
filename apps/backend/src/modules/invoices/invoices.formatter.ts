@@ -94,3 +94,25 @@ export function formatInvoiceForTelegram(
 
   return lines.join('\n')
 }
+
+/**
+ * Short caption that rides along with the invoice PDF in Telegram
+ * (Telegram caps document captions at 1024 characters). The PDF carries
+ * the full breakdown and the payment QR; the caption is what shows in the
+ * chat list and notification preview.
+ */
+export function formatInvoiceCaption(inv: InvoiceDto): string {
+  const lines: string[] = []
+  const kind = inv.status === 'paid' ? 'Receipt' : 'Invoice'
+  lines.push(`${statusBadge(inv.status)} · ${kind} ${inv.invoiceNumber}`)
+  const roomBits = [inv.roomName, inv.tenantName].filter(Boolean).join(' · ')
+  if (roomBits) lines.push(roomBits)
+  lines.push(`Period: ${fmtDate(inv.billPeriodStart)} – ${fmtDate(inv.billPeriodEnd)}`)
+  lines.push(`Total: ${fmtUSD(inv.totalAmount)} (≈ ${fmtKHR(inv.totalAmount, inv.exchangeRate)})`)
+  if (inv.status === 'paid') {
+    if (inv.paidAt) lines.push(`Paid on ${fmtDate(inv.paidAt)}. Thank you!`)
+  } else if (inv.status !== 'cancelled') {
+    lines.push(`Please pay by ${fmtDate(inv.dueDate)} — scan the QR in the PDF.`)
+  }
+  return lines.join('\n').slice(0, 1024)
+}

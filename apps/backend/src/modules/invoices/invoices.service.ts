@@ -10,7 +10,9 @@ import { settingsRepository } from '../settings/settings.repository.js'
 import { settingsService } from '../settings/settings.service.js'
 import { telegramLinksRepository } from '../telegramLinks/telegramLinks.repository.js'
 import { invoicesRepository } from './invoices.repository.js'
-import { formatInvoiceForTelegram } from './invoices.formatter.js'
+import { formatInvoiceCaption, formatInvoiceForTelegram } from './invoices.formatter.js'
+import { invoicePdfFilename, renderInvoicePdf } from './invoices.pdf.js'
+import { logger } from '../../config/logger.js'
 import { enqueueInvoicePaid, enqueueTelegramSend } from '../../lib/queue.js'
 import type { CreateInvoiceInput, ListInvoicesPageInput, InvoiceCountsInput } from './invoices.schema.js'
 
@@ -141,11 +143,24 @@ export const invoicesService = {
     if (!link) return { linked: false, sent: false }
 
     const settings = await settingsService.getAll()
-    const text = formatInvoiceForTelegram(inv, settings)
     // Fire-and-forget: apps/telegram-bot owns the bot token and actually
     // calls Telegram. We return `sent: true` to mean "enqueued"; the
     // worker retries on transient failures (attempts: 3).
-    await enqueueTelegramSend({ chatId: link.chatId, text })
+    //
+    // The invoice goes out as a PDF (with the KHQR payment code while it's
+    // payable) plus a short caption. If rendering fails for any reason we
+    // fall back to the full plain-text invoice so the tenant still gets it.
+    try {
+      const pdf = await renderInvoicePdf(inv, settings)
+      await enqueueTelegramSend({
+        chatId: link.chatId,
+        text: formatInvoiceCaption(inv),
+        document: { filename: invoicePdfFilename(inv), contentBase64: pdf.toString('base64') },
+      })
+    } catch (err) {
+      logger.error({ err, invoiceId: inv.id }, 'invoice PDF render failed — sending text instead')
+      await enqueueTelegramSend({ chatId: link.chatId, text: formatInvoiceForTelegram(inv, settings) })
+    }
     return { linked: true, sent: true }
   },
 
