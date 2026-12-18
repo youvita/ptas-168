@@ -181,8 +181,11 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/ptas168_dev
       REDIS_URL: redis://redis:6379
-      # Leave empty for stub mode (grammY polling disabled, queue consumer
-      # still runs and logs "would have sent").
+      # The app bot runs as TELEGRAM_BANK_BOT_TOKEN (the bot in room groups);
+      # TELEGRAM_BOT_TOKEN is only a fallback — CI also uses it for deploy
+      # notifications. Leave both empty for stub mode (grammY polling
+      # disabled, queue consumer still runs and logs "would have sent").
+      TELEGRAM_BANK_BOT_TOKEN: ${TELEGRAM_BANK_BOT_TOKEN:-}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:

@@ -1,5 +1,5 @@
 import { Bot, type Context } from 'grammy'
-import { env } from './config/env.js'
+import { botToken } from './config/env.js'
 import { logger } from './config/logger.js'
 import { prisma } from './config/prisma.js'
 import { consumeLinkCode, consumeNotificationCode } from './lib/link-codes.js'
@@ -23,11 +23,11 @@ function chatId(ctx: Context): string | null {
 }
 
 export function buildBot(): Bot | null {
-  if (!env.TELEGRAM_BOT_TOKEN) {
-    logger.warn('TELEGRAM_BOT_TOKEN unset — Telegram polling disabled (bot still consumes BullMQ queue)')
+  if (!botToken) {
+    logger.warn('TELEGRAM_BANK_BOT_TOKEN / TELEGRAM_BOT_TOKEN unset — Telegram polling disabled (bot still consumes BullMQ queue)')
     return null
   }
-  const bot = new Bot(env.TELEGRAM_BOT_TOKEN)
+  const bot = new Bot(botToken)
 
   // Handles `/link <code>`. Tries the room-link pool first, falls back to
   // the notification-group pool.
